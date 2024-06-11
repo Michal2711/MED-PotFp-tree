@@ -34,6 +34,7 @@ class PotFPTree:
         self.root = self.build_tree(transactions)
 
     def find_frequent_items(self, transactions):
+        # Count the occurrences of items in transactions
         item_counts = {}
         for transaction in transactions:
             for item in transaction:
@@ -41,21 +42,25 @@ class PotFPTree:
         return item_counts
 
     def filter_frequent_items(self, item_counts):
+        # Filter items based on the given threshold
         return {item: count for item, count in item_counts.items() if count >= self.threshold}
 
     def sort_frequent_items(self, frequent_items):
         return dict(sorted(frequent_items.items(), key=lambda item: (-item[1])))
 
     def build_header_table(self):
+        # Initialize the header table for frequent items
         header_table = {}
         for item in self.frequent_items:
             header_table[item] = None
         return header_table
 
     def sort_key(self, item):
+        # Sorting key for items in transactions
         return (-self.frequent_items[item], self.item_order[item])
 
     def build_tree(self, transactions):
+        # Build the Pot-FPTree
         root = TreeNode(None, None)
         consistent_order = list(self.frequent_items.keys())
         for transaction in transactions:
@@ -66,6 +71,7 @@ class PotFPTree:
         return root
 
     def insert_tree(self, items, node):
+        # Recursively insert items into the tree
         if not items:
             return
         first_item = items[0]
@@ -91,6 +97,7 @@ class PotFPTree:
             current.link = node
 
     def update_tree(self, new_transactions):
+        # Update the Pot-FPTree with new transactions
         new_item_counts = self.find_frequent_items(new_transactions)
         for item, count in new_item_counts.items():
             if item in self.frequent_items:
@@ -115,12 +122,14 @@ class PotFPTree:
             self.insert_tree(consistent_transaction, self.root)
 
     def mine_patterns(self):
+        # Mine association patterns from the tree
         patterns = {}
         for item in self.header_table:
             patterns.update({item: self.mine_pattern(item)})
         return patterns
 
     def mine_pattern(self, item):
+        # Generate conditional patterns for the given item
         conditional_patterns = []
         node = self.header_table[item]
 
@@ -148,6 +157,7 @@ class PotFPTree:
         subtree.root = TreeNode(None, None)
 
         def insert_subtree_items(node, subtree_node, valid_items):
+            # Recursively insert items into the subtree
             if node.item in valid_items:
                 subtree_node.item = node.item
                 subtree_node.count = node.count
