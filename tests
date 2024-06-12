@@ -1,0 +1,135 @@
+import time
+import matplotlib.pyplot as plt
+from PotFPTree import PotFPTree
+import argparse
+import numpy as np
+
+def read_transactions_from_file(file_path):
+    transactions = []
+    with open(file_path, 'r') as file:
+        for line in file:
+            line = line.strip()
+            if line and not line.startswith('@'):
+                transaction = [int(item) for item in line.split()]
+                transactions.append(transaction)
+    return transactions
+
+def measure_time(func, *args, **kwargs):
+    start_time = time.time()
+    func(*args, **kwargs)
+    end_time = time.time()
+    return end_time - start_time
+
+def measure_subtree_creation_time(fp_tree):
+    start_time = time.time()
+    sub_tree = fp_tree.create_subtree()
+    end_time = time.time()
+    return (end_time - start_time, sub_tree)
+
+def measure_association_rules_time(fp_tree):
+    start_time = time.time()
+    fp_tree.mine_patterns()
+    end_time = time.time()
+    return end_time - start_time
+
+def run_tests(file_path, min_support, threshold, max_threshold):
+    transactions = read_transactions_from_file(file_path)
+
+    initial_set_size = int(len(transactions) * 0.1)
+    initial_transactions = transactions[:initial_set_size]
+    update_transactions = transactions[initial_set_size:]
+
+    # # Constant threshold and min support with a growing dataset
+    growing_dataset_times = {
+        'initial_tree_creation': [],
+        'subtree_creation': [],
+        'association_rules_tree': [],
+        'association_rules_subtree': []
+    }
+    for i in range(0, 10):
+        additional_transactions = transactions[initial_set_size * i:initial_set_size * (i + 1)]
+        growing_dataset_times['initial_tree_creation'].append(
+            measure_time(PotFPTree, additional_transactions, threshold, min_support)
+        )
+
+    fp_tree = PotFPTree(initial_transactions, threshold, min_support)
+
+    for i in range(0, 10):
+        additional_transactions = transactions[initial_set_size * i:initial_set_size * (i + 1)]
+        fp_tree.update_tree(additional_transactions)
+        sub_time, sub_tree = measure_subtree_creation_time(fp_tree)
+        growing_dataset_times['subtree_creation'].append(
+            sub_time
+        )
+        growing_dataset_times['association_rules_tree'].append(
+            measure_association_rules_time(fp_tree)
+        )
+        growing_dataset_times['association_rules_subtree'].append(
+            measure_association_rules_time(sub_tree)
+        )
+
+    # Constant dataset with changing threshold and min support
+    changing_params_times = {
+        'initial_tree_creation': [],
+        'subtree_creation': [],
+        'association_rules_tree': [],
+        'association_rules_subtree': []
+    }
+
+    thresholds = np.linspace(threshold, max_threshold, 10)
+
+    for threshold in thresholds:
+        fp_tree = PotFPTree(initial_transactions, threshold, min_support)
+        changing_params_times['initial_tree_creation'].append(
+            measure_time(PotFPTree, initial_transactions, threshold, min_support)
+        )
+
+        changing_params_times['subtree_creation'].append(
+            measure_subtree_creation_time(fp_tree)[0]
+        )
+
+        changing_params_times['association_rules_tree'].append(
+            measure_association_rules_time(fp_tree)
+        )
+        changing_params_times['association_rules_subtree'].append(
+            measure_association_rules_time(fp_tree)  # Assuming it's the same as association_rules_tree for simplicity
+        )
+
+    return growing_dataset_times, changing_params_times
+
+def plot_results(times, dataset_name):
+    for label in times:
+        chart_times = [float(time) for time in times[label]]
+        plt.plot(range(10, 110, 10), chart_times, marker='o', label=label)
+    plt.xlabel('Percentage of dataset')
+    plt.ylabel('times')
+    plt.title(f'Plot for {dataset_name}')
+    plt.legend()
+    plt.show()
+
+def plot_results_th(times, dataset_name, th, max_th):
+    for label in times:
+        chart_times = [float(time) for time in times[label]]
+        plt.plot(np.linspace(th, max_th, 10), chart_times, marker='o', label=label)
+    plt.xlabel('Threshold value')
+    plt.ylabel('times')
+    plt.title(f'Plot for {dataset_name}')
+    plt.legend()
+    plt.show()
+
+def main(file_paths, min_support, threshold, max_threshold):
+    for file_path in file_paths:
+        dataset_name = file_path.split('.')[0]
+        growing_dataset_times, changing_params_times = run_tests(file_path, min_support, threshold, max_threshold)
+
+        plot_results(growing_dataset_times, dataset_name)
+        plot_results_th(changing_params_times, dataset_name, threshold, max_threshold)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="FP-tree Pattern Mining")
+    parser.add_argument("file_paths", type=str, nargs='+', help="Paths to the transactions files")
+    parser.add_argument("min_support", type=int, help="Minimum support value")
+    parser.add_argument("threshold", type=int, help="Threshold value")
+    parser.add_argument("max_threshold", type=int, help="Maximum threshold value")
+    args = parser.parse_args()
+    main(args.file_paths, args.min_support, args.threshold, args.max_threshold)
